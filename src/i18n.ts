@@ -32,7 +32,8 @@ export const translations = {
     openOutputFolder: "Open Output Folder",
     doneCount: "Converted successfully",
     desktopOnlyNote: "Run inside the Filoo Desktop App (Electron) to process local files.",
-    poweredBy: "Filoo · 0003 Team · Offline Desktop Utility",
+    designedByPrefix: "Designed & developed by",
+    poweredBy: "Filoo · Offline Desktop Utility",
   },
   fa: {
     appSubtitle: "مبدل جامع و آفلاین فرمت فایل",
@@ -65,7 +66,8 @@ export const translations = {
     openOutputFolder: "باز کردن پوشه خروجی",
     doneCount: "با موفقیت تبدیل شد",
     desktopOnlyNote: "برای تبدیل فایل‌های محلی، برنامه را به صورت دسکتاپ (Electron) اجرا کنید.",
-    poweredBy: "Filoo · تیم 0003 · نرم‌افزار آفلاین دسکتاپ",
+    designedByPrefix: "طراحی و توسعه توسط",
+    poweredBy: "Filoo · نرم‌افزار آفلاین دسکتاپ",
   },
 } as const;
 

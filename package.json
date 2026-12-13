@@ -1,6 +1,6 @@
 {
   "name": "filoo",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "author": "0003 Team <contact@ali0003.ir>",
   "homepage": "https://github.com/0003-team/filoo",
@@ -29,6 +29,7 @@
       "dist-electron/**/*"
     ],
     "win": {
+      "icon": "build/icon.ico",
       "target": [
         { "target": "portable", "arch": ["x64"] },
         { "target": "nsis", "arch": ["x64"] }
@@ -43,6 +44,7 @@
       "allowToChangeInstallationDirectory": true
     },
     "mac": {
+      "icon": "build/icon.png",
       "category": "public.app-category.utilities",
       "identity": null,
       "target": [
@@ -51,6 +53,7 @@
       "artifactName": "Filoo-${version}-macOS-arm64.dmg"
     },
     "linux": {
+      "icon": "build/icon.png",
       "category": "Utility",
       "maintainer": "0003 Team <contact@ali0003.ir>",
       "target": [

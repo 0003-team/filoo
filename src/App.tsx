@@ -7,7 +7,6 @@ import {
   FolderOpen,
   Image as ImageIcon,
   Languages,
-  Layers,
   Moon,
   Music,
   Play,
@@ -175,9 +174,7 @@ export function App() {
       <header className="sticky top-0 z-30 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-white/85 dark:bg-[#09090B]/85 backdrop-blur-md">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
-            <span className="w-8 h-8 rounded-lg bg-zinc-950 dark:bg-zinc-100 text-white dark:text-zinc-950 flex items-center justify-center">
-              <Layers className="w-4 h-4 stroke-[2.4]" />
-            </span>
+            <img src="./icon.png" alt="Filoo" className="w-8 h-8 rounded-lg object-contain" />
             <div>
               <div className="font-semibold text-[15px] leading-tight text-zinc-950 dark:text-zinc-50">Filoo</div>
               <div className="text-[11px] text-zinc-500">{t("appSubtitle")}</div>
@@ -483,7 +480,15 @@ export function App() {
       </main>
 
       <footer className="border-t border-zinc-200/70 dark:border-zinc-800/70 py-4 text-center text-[11px] text-zinc-400 dark:text-zinc-500">
-        {t("poweredBy")}
+        <span>{t("designedByPrefix")} </span>
+        <a
+          href="https://ali0003.ir"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="font-mono font-semibold text-zinc-700 dark:text-zinc-200 hover:text-emerald-500 dark:hover:text-emerald-400 underline underline-offset-4 decoration-zinc-400/50 hover:decoration-emerald-500 transition-colors"
+        >
+          0003
+        </a>
       </footer>
     </div>
   );

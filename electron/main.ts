@@ -15,6 +15,7 @@ function createWindow() {
     minHeight: 600,
     backgroundColor: "#09090B",
     autoHideMenuBar: true,
+    icon: path.join(__dirname, "../dist/icon.png"),
     title: "Filoo",
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
@@ -28,6 +29,14 @@ function createWindow() {
   } else {
     mainWindow.loadFile(path.join(__dirname, "../dist/index.html"));
   }
+
+  // Open external https:// links in the user's default system browser
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith("https://") || url.startsWith("http://")) {
+      shell.openExternal(url);
+    }
+    return { action: "deny" };
+  });
 }
 
 app.whenReady().then(() => {
