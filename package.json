@@ -1,8 +1,10 @@
 {
   "name": "filoo",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
-  "description": "Offline Universal File Converter for Windows — Images, ICO, Audio, Video, Excel, CSV, JSON & Markdown",
+  "author": "0003 Team <contact@ali0003.ir>",
+  "homepage": "https://github.com/0003-team/filoo",
+  "description": "Offline Universal File Converter for Windows, macOS & Linux — Images, ICO, Audio, Video, Excel, CSV, JSON & Markdown",
   "main": "dist-electron/main.cjs",
   "scripts": {
     "dev:web": "vite",
@@ -10,9 +12,9 @@
     "build:web": "vite build",
     "build": "npm run build:web && npm run build:electron",
     "start": "npm run build && electron .",
-    "pack:win": "npm run build && electron-builder --win portable nsis",
-    "pack:mac": "npm run build && electron-builder --mac dmg",
-    "pack:linux": "npm run build && electron-builder --linux AppImage",
+    "pack:win": "npm run build && electron-builder --win portable nsis --publish never",
+    "pack:mac": "npm run build && electron-builder --mac dmg --publish never",
+    "pack:linux": "npm run build && electron-builder --linux AppImage --publish never",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.electron.json --noEmit",
     "test": "vitest run"
   },
@@ -42,13 +44,15 @@
     },
     "mac": {
       "category": "public.app-category.utilities",
+      "identity": null,
       "target": [
-        { "target": "dmg", "arch": ["arm64", "x64"] }
+        { "target": "dmg", "arch": ["arm64"] }
       ],
-      "artifactName": "Filoo-${version}-macOS-${arch}.dmg"
+      "artifactName": "Filoo-${version}-macOS-arm64.dmg"
     },
     "linux": {
       "category": "Utility",
+      "maintainer": "0003 Team <contact@ali0003.ir>",
       "target": [
         { "target": "AppImage", "arch": ["x64"] }
       ],
