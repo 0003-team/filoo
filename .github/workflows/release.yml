@@ -1,0 +1,49 @@
+name: Release Multi-Platform Binaries
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            cmd: npm run pack:win
+            files: "release/Filoo-*.exe"
+            name: Filoo-Windows
+          - os: macos-latest
+            cmd: npm run pack:mac
+            files: "release/Filoo-*.dmg"
+            name: Filoo-macOS
+          - os: ubuntu-latest
+            cmd: npm run pack:linux
+            files: "release/Filoo-*.AppImage"
+            name: Filoo-Linux
+
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: ${{ matrix.cmd }}
+      - name: Upload to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ matrix.files }}
+      - name: Upload Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: ${{ matrix.files }}

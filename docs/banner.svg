@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="Filoo — Offline Universal File Converter">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#09090B"/>
+      <stop offset="55%" stop-color="#0D1117"/>
+      <stop offset="100%" stop-color="#09090B"/>
+    </linearGradient>
+    <radialGradient id="glowA" cx="18%" cy="32%" r="48%">
+      <stop offset="0%" stop-color="#10B981" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#10B981" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowB" cx="84%" cy="68%" r="45%">
+      <stop offset="0%" stop-color="#F59E0B" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#27272A" opacity="0.8"/>
+    </pattern>
+    <clipPath id="clip">
+      <rect x="1" y="1" width="1198" height="318" rx="18"/>
+    </clipPath>
+    <style>
+      .ping { transform-origin: 86px 70px; animation: ring 2.2s cubic-bezier(0.24,0,0.38,1) infinite; }
+      .beam { stroke-dasharray: 180; stroke-dashoffset: 180; animation: slide 2.4s ease-in-out infinite; }
+      @keyframes ring { 0% { transform: scale(0.8); opacity: 0.75; } 75%,100% { transform: scale(2.4); opacity: 0; } }
+      @keyframes slide { 0% { stroke-dashoffset: 180; opacity: 0.1; } 40% { opacity: 1; } 100% { stroke-dashoffset: -180; opacity: 0; } }
+    </style>
+  </defs>
+
+  <g clip-path="url(#clip)">
+    <rect width="1200" height="320" fill="url(#bg)"/>
+    <rect width="1200" height="320" fill="url(#grid)"/>
+    <rect width="1200" height="320" fill="url(#glowA)"/>
+    <rect width="1200" height="320" fill="url(#glowB)"/>
+
+    <rect x="64" y="52" width="290" height="36" rx="18" fill="#18181B" stroke="#27272A" stroke-width="1"/>
+    <circle class="ping" cx="86" cy="70" r="5" fill="none" stroke="#10B981" stroke-width="1.5"/>
+    <circle cx="86" cy="70" r="4.5" fill="#10B981"/>
+    <text x="104" y="74" fill="#D4D4D8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11.5" font-weight="600" letter-spacing="1.0">
+      OFFLINE DESKTOP UTILITY
+    </text>
+
+    <rect x="976" y="52" width="160" height="36" rx="10" fill="#111114" stroke="#27272A" stroke-width="1"/>
+    <text x="1056" y="74" text-anchor="middle" fill="#A1A1AA" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11.5" font-weight="600">
+      0003 <tspan fill="#52525B">/</tspan> <tspan fill="#10B981">TEAM</tspan>
+    </text>
+
+    <text x="64" y="152" fill="#FAFAFA" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="56" font-weight="800" letter-spacing="-1.4">
+      Filoo
+    </text>
+    <text x="66" y="188" fill="#A1A1AA" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="17.5">
+      Portable Windows converter for Images, ICO, Audio, Video, Excel, CSV, JSON &amp; Markdown.
+    </text>
+
+    <!-- Animated Format Pipeline -->
+    <g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12.5" font-weight="600">
+      <rect x="64" y="218" width="248" height="44" rx="11" fill="#111114" stroke="#27272A"/>
+      <text x="188" y="245" text-anchor="middle" fill="#A1A1AA">PNG · ICO · MP4 · XLSX</text>
+
+      <line x1="312" y1="240" x2="412" y2="240" stroke="#27272A" stroke-width="2"/>
+      <line class="beam" x1="312" y1="240" x2="412" y2="240" stroke="#10B981" stroke-width="3" stroke-linecap="round"/>
+
+      <rect x="412" y="218" width="256" height="44" rx="11" fill="#111114" stroke="#10B981" stroke-opacity="0.5"/>
+      <text x="540" y="245" text-anchor="middle" fill="#34D399">WEBP · MP3 · GIF · JSON</text>
+
+      <rect x="692" y="218" width="214" height="44" rx="11" fill="#111114" stroke="#F59E0B" stroke-opacity="0.45"/>
+      <text x="799" y="245" text-anchor="middle" fill="#FBBF24">1-CLICK FFMPEG</text>
+
+      <rect x="928" y="218" width="208" height="44" rx="11" fill="#111114" stroke="#38BDF8" stroke-opacity="0.45"/>
+      <text x="1032" y="245" text-anchor="middle" fill="#38BDF8">PORTABLE .EXE</text>
+    </g>
+
+    <text x="66" y="298" fill="#52525B" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11">
+      ELECTRON · REACT 19 · SHARP · FFMPEG MANAGER · BILINGUAL EN / FA RTL
+    </text>
+  </g>
+  <rect x="1" y="1" width="1198" height="318" rx="18" fill="none" stroke="#27272A" stroke-width="1.2"/>
+</svg>
