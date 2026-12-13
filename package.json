@@ -1,6 +1,6 @@
 {
   "name": "filoo",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "private": true,
   "author": "0003 Team <contact@ali0003.ir>",
   "homepage": "https://github.com/0003-team/filoo",
@@ -31,8 +31,18 @@
     "win": {
       "icon": "build/icon.ico",
       "target": [
-        { "target": "portable", "arch": ["x64"] },
-        { "target": "nsis", "arch": ["x64"] }
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
       ]
     },
     "portable": {
@@ -48,7 +58,12 @@
       "category": "public.app-category.utilities",
       "identity": null,
       "target": [
-        { "target": "dmg", "arch": ["arm64"] }
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
+        }
       ],
       "artifactName": "Filoo-${version}-macOS-arm64.dmg"
     },
@@ -57,12 +72,18 @@
       "category": "Utility",
       "maintainer": "0003 Team <contact@ali0003.ir>",
       "target": [
-        { "target": "AppImage", "arch": ["x64"] }
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        }
       ],
       "artifactName": "Filoo-${version}-Linux-x64.AppImage"
     }
   },
   "dependencies": {
+    "@cantoo/pdf-lib": "^2.11.1",
     "adm-zip": "^0.5.16",
     "lucide-react": "^0.511.0",
     "marked": "^15.0.12",

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type DragEvent } from "react";
 import {
+  ArrowUpRight,
   CheckCircle2,
   Download,
   FileCode2,
@@ -10,16 +11,26 @@ import {
   Moon,
   Music,
   Play,
+  Sparkles,
+  Square,
   Sun,
   Trash2,
   UploadCloud,
   XCircle,
 } from "lucide-react";
 import { translations, type Lang, type TKey } from "./i18n";
-import type { BatchResultItem, Category, FfmpegStatus } from "./types";
+import type {
+  BatchResultItem,
+  Category,
+  ConvertProgressPayload,
+  FfmpegStatus,
+  ImagePreviewInfo,
+  UpdateCheckResult,
+  VideoPreset,
+} from "./types";
 
 const FORMAT_OPTIONS: Record<Category, string[]> = {
-  image: ["png", "jpg", "webp", "ico", "avif", "tiff", "gif"],
+  image: ["png", "jpg", "webp", "ico", "pdf", "avif", "tiff", "gif"],
   audio: ["mp3", "wav", "ogg", "flac", "m4a", "aac"],
   video: ["mp4", "mkv", "webm", "mov", "avi", "gif", "mp3"],
   data: ["json", "csv", "xlsx", "html"],
@@ -47,16 +58,22 @@ export function App() {
   const [quality, setQuality] = useState(88);
   const [width, setWidth] = useState("");
   const [height, setHeight] = useState("");
+  const [stripMetadata, setStripMetadata] = useState(true);
+  const [mergeImagesToPdf, setMergeImagesToPdf] = useState(true);
+  const [videoPreset, setVideoPreset] = useState<VideoPreset>("standard");
+  const [customOutputName, setCustomOutputName] = useState("");
+  const [imagePreviews, setImagePreviews] = useState<Record<string, ImagePreviewInfo | null>>({});
   const [dragging, setDragging] = useState(false);
   const [converting, setConverting] = useState(false);
+  const [convertProgress, setConvertProgress] = useState<ConvertProgressPayload | null>(null);
   const [results, setResults] = useState<BatchResultItem[]>([]);
   const [lastOutputDir, setLastOutputDir] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // FFmpeg status & 1-click download state
   const [ffmpeg, setFfmpeg] = useState<FfmpegStatus>({ installed: false, source: "none", path: null });
   const [downloadingFfmpeg, setDownloadingFfmpeg] = useState(false);
   const [ffmpegProgress, setFfmpegProgress] = useState<{ pct: number; stage: string } | null>(null);
+  const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
 
   const t = useCallback((k: TKey) => translations[lang][k], [lang]);
   const bridge = window.formatForge;
@@ -75,15 +92,49 @@ export function App() {
   useEffect(() => {
     if (!bridge) return;
     bridge.getFfmpegStatus().then(setFfmpeg).catch(() => {});
-    const off = bridge.onFfmpegProgress((p) => setFfmpegProgress(p));
-    return () => off();
+    bridge.checkUpdate().then((u) => {
+      if (u?.hasUpdate) setUpdateInfo(u);
+    }).catch(() => {});
+    const offFfmpeg = bridge.onFfmpegProgress((p) => setFfmpegProgress(p));
+    const offConvert = bridge.onConvertProgress((p) => setConvertProgress(p));
+    return () => {
+      offFfmpeg();
+      offConvert();
+    };
   }, [bridge]);
+
+  useEffect(() => {
+    if (!bridge || category !== "image" || files.length === 0) return;
+    let cancelled = false;
+    const missing = files.filter((fp) => !(fp in imagePreviews));
+    if (missing.length === 0) return;
+
+    for (const fp of missing) {
+      bridge
+        .getImagePreview(fp)
+        .then((info) => {
+          if (!cancelled) {
+            setImagePreviews((prev) => ({ ...prev, [fp]: info }));
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setImagePreviews((prev) => ({ ...prev, [fp]: null }));
+          }
+        });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [bridge, category, files, imagePreviews]);
 
   const switchCategory = (next: Category) => {
     setCategory(next);
     setTargetFormat(FORMAT_OPTIONS[next][0]);
     setFiles([]);
+    setCustomOutputName("");
     setResults([]);
+    setConvertProgress(null);
     setError(null);
   };
 
@@ -133,6 +184,7 @@ export function App() {
     if (!bridge || files.length === 0) return;
     setError(null);
     setConverting(true);
+    setConvertProgress({ fileIndex: 0, totalFiles: files.length, fileName: fileNameOnly(files[0]), filePct: 0, overallPct: 0 });
     setResults([]);
     try {
       const res = await bridge.convertBatch({
@@ -143,6 +195,10 @@ export function App() {
         quality,
         width: width ? Number(width) : null,
         height: height ? Number(height) : null,
+        stripMetadata,
+        mergeImagesToPdf,
+        videoPreset,
+        customOutputName: customOutputName.trim() || null,
       });
       if (!res.ok && res.error === "FFMPEG_MISSING") {
         setError(t("ffmpegMissingTitle"));
@@ -154,6 +210,7 @@ export function App() {
       setError(err instanceof Error ? err.message : "Conversion failed");
     } finally {
       setConverting(false);
+      setConvertProgress(null);
     }
   };
 
@@ -200,7 +257,28 @@ export function App() {
         </div>
       </header>
 
-      <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-7 space-y-6">
+      <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 space-y-5">
+        {/* Auto Update Available Banner */}
+        {updateInfo?.hasUpdate && (
+          <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-4 py-2.5 flex items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-300 font-medium">
+              <Sparkles className="w-4 h-4 shrink-0" />
+              <span>
+                {t("updateAvailable")}: <strong className="font-mono">v{updateInfo.latestVersion}</strong>
+              </span>
+            </div>
+            <a
+              href={updateInfo.releaseUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold shrink-0"
+            >
+              <span>{t("downloadUpdate")}</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </a>
+          </div>
+        )}
+
         {/* 4 Category Section Cards */}
         <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           {categories.map((cat) => {
@@ -253,7 +331,7 @@ export function App() {
           )}
         </div>
 
-        {/* 1-Click FFmpeg Download Banner when missing */}
+        {/* 1-Click FFmpeg Download Banner */}
         {needsFfmpeg && (
           <div className="rounded-2xl border border-amber-500/35 bg-amber-500/10 p-5 space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -276,10 +354,7 @@ export function App() {
             </div>
             {downloadingFfmpeg && ffmpegProgress && (
               <div className="h-2 rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden">
-                <div
-                  className="h-full bg-amber-500 transition-all duration-200"
-                  style={{ width: `${ffmpegProgress.pct}%` }}
-                />
+                <div className="h-full bg-amber-500 transition-all duration-200" style={{ width: `${ffmpegProgress.pct}%` }} />
               </div>
             )}
           </div>
@@ -335,48 +410,116 @@ export function App() {
               </div>
             </div>
 
-            {/* Image Extra Options */}
+            {/* Image Options & EXIF Strip / Merge to PDF */}
             {category === "image" && targetFormat !== "ico" && (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                <div>
-                  <label className="block text-xs font-medium text-zinc-500 mb-1">
-                    {t("quality")} ({quality}%)
+              <div className="space-y-3.5">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                  <div>
+                    <label className="block text-xs font-medium text-zinc-500 mb-1">
+                      {t("quality")} ({quality}%)
+                    </label>
+                    <input
+                      type="range"
+                      min={10}
+                      max={100}
+                      value={quality}
+                      onChange={(e) => setQuality(Number(e.target.value))}
+                      className="w-full accent-emerald-500 mt-2"
+                    />
+                  </div>
+                  {targetFormat !== "pdf" && (
+                    <>
+                      <div>
+                        <label className="block text-xs font-medium text-zinc-500 mb-1">{t("resizeWidth")}</label>
+                        <input
+                          type="number"
+                          dir="ltr"
+                          min={16}
+                          value={width}
+                          onChange={(e) => setWidth(e.target.value)}
+                          placeholder="1920"
+                          className={`${inputCls} font-mono`}
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-zinc-500 mb-1">{t("resizeHeight")}</label>
+                        <input
+                          type="number"
+                          dir="ltr"
+                          min={16}
+                          value={height}
+                          onChange={(e) => setHeight(e.target.value)}
+                          placeholder="1080"
+                          className={`${inputCls} font-mono`}
+                        />
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                {targetFormat === "pdf" && files.length > 1 ? (
+                  <label className="inline-flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={mergeImagesToPdf}
+                      onChange={(e) => setMergeImagesToPdf(e.target.checked)}
+                      className="accent-emerald-500"
+                    />
+                    <span>{t("mergeImagesToPdfLabel")}</span>
                   </label>
-                  <input
-                    type="range"
-                    min={10}
-                    max={100}
-                    value={quality}
-                    onChange={(e) => setQuality(Number(e.target.value))}
-                    className="w-full accent-emerald-500 mt-2"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("resizeWidth")}</label>
-                  <input
-                    type="number"
-                    dir="ltr"
-                    min={16}
-                    value={width}
-                    onChange={(e) => setWidth(e.target.value)}
-                    placeholder="1920"
-                    className={`${inputCls} font-mono`}
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("resizeHeight")}</label>
-                  <input
-                    type="number"
-                    dir="ltr"
-                    min={16}
-                    value={height}
-                    onChange={(e) => setHeight(e.target.value)}
-                    placeholder="1080"
-                    className={`${inputCls} font-mono`}
-                  />
-                </div>
+                ) : (
+                  <label className="inline-flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={stripMetadata}
+                      onChange={(e) => setStripMetadata(e.target.checked)}
+                      className="accent-emerald-500"
+                    />
+                    <span>{t("stripMetadataLabel")}</span>
+                  </label>
+                )}
               </div>
             )}
+
+            {/* Video Smart Presets */}
+            {category === "video" && targetFormat !== "mp3" && targetFormat !== "gif" && (
+              <div>
+                <label className="block text-xs font-medium text-zinc-500 mb-1.5">{t("videoPresetLabel")}</label>
+                <select
+                  value={videoPreset}
+                  onChange={(e) => setVideoPreset(e.target.value as VideoPreset)}
+                  className={inputCls}
+                >
+                  <option value="standard">{t("presetStandard")}</option>
+                  <option value="telegram">{t("presetTelegram")}</option>
+                  <option value="hd720">{t("presetHd720")}</option>
+                  <option value="fhd1080">{t("presetFhd1080")}</option>
+                  <option value="mute">{t("presetMute")}</option>
+                </select>
+              </div>
+            )}
+
+            {/* Custom Output File Name */}
+            <div className="space-y-1.5 pt-2 border-t border-zinc-200/80 dark:border-zinc-800/80">
+              <label className="block text-xs font-medium text-zinc-500">{t("customOutputName")}</label>
+              <div className="flex items-center gap-2" dir="ltr">
+                <input
+                  type="text"
+                  value={customOutputName}
+                  onChange={(e) => setCustomOutputName(e.target.value)}
+                  placeholder={t("customOutputNamePlaceholder")}
+                  className={`${inputCls} font-mono`}
+                />
+                <span className="px-2.5 py-2 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 text-xs font-mono text-zinc-500 shrink-0">
+                  {files.length > 1 && !(category === "image" && targetFormat === "pdf" && mergeImagesToPdf)
+                    ? `-1.${targetFormat}`
+                    : `.${targetFormat}`}
+                </span>
+              </div>
+              {files.length > 1 && !(category === "image" && targetFormat === "pdf" && mergeImagesToPdf) && (
+                <p className="text-[11px] text-zinc-400">{t("customOutputNameHintMulti")}</p>
+              )}
+            </div>
 
             {/* Output Folder Picker */}
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-zinc-200/80 dark:border-zinc-800/80">
@@ -400,41 +543,102 @@ export function App() {
             </div>
 
             {/* Queued Files */}
-            <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 divide-y divide-zinc-200/70 dark:divide-zinc-800/70 max-h-48 overflow-y-auto">
-              {files.map((fp, i) => (
-                <div key={fp} className="px-3.5 py-2 flex items-center justify-between gap-2 text-xs">
-                  <span dir="ltr" className="font-mono text-zinc-800 dark:text-zinc-200 truncate">
-                    {fileNameOnly(fp)}
-                  </span>
-                  <button
-                    onClick={() => setFiles((prev) => prev.filter((_, idx) => idx !== i))}
-                    className="p-1 text-zinc-400 hover:text-rose-500 cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              ))}
+            <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 divide-y divide-zinc-200/70 dark:divide-zinc-800/70 max-h-60 overflow-y-auto">
+              {files.map((fp, i) => {
+                const preview = category === "image" ? imagePreviews[fp] : null;
+                return (
+                  <div key={fp} className="px-3.5 py-2 flex items-center justify-between gap-3 text-xs">
+                    <div className="flex items-center gap-3 min-w-0">
+                      {category === "image" && (
+                        <div className="w-11 h-11 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900 overflow-hidden shrink-0 flex items-center justify-center">
+                          {preview?.dataUrl ? (
+                            <img
+                              src={preview.dataUrl}
+                              alt={fileNameOnly(fp)}
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <ImageIcon className="w-4 h-4 text-zinc-400" />
+                          )}
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <div dir="ltr" className="font-mono text-zinc-800 dark:text-zinc-200 truncate">
+                          {fileNameOnly(fp)}
+                        </div>
+                        {preview && (preview.width > 0 || preview.sizeBytes > 0) && (
+                          <div dir="ltr" className="text-[11px] font-mono text-zinc-400">
+                            {preview.width > 0 && preview.height > 0 ? `${preview.width}×${preview.height}` : ""}
+                            {preview.width > 0 && preview.sizeBytes > 0 ? " · " : ""}
+                            {preview.sizeBytes > 0 ? formatBytes(preview.sizeBytes) : ""}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    <button
+                      disabled={converting}
+                      onClick={() => setFiles((prev) => prev.filter((_, idx) => idx !== i))}
+                      className="p-1 text-zinc-400 hover:text-rose-500 disabled:opacity-30 cursor-pointer shrink-0"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                );
+              })}
             </div>
 
-            {/* Convert Action Row */}
+            {/* Real-Time Progress Bar */}
+            {converting && convertProgress && (
+              <div className="space-y-2 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3.5">
+                <div className="flex items-center justify-between gap-2 text-xs font-mono">
+                  <span className="text-zinc-700 dark:text-zinc-300 truncate">
+                    {t("fileProgressLabel")} ({convertProgress.fileIndex + 1}/{convertProgress.totalFiles}):{" "}
+                    <strong>{convertProgress.fileName}</strong>
+                  </span>
+                  <span className="text-emerald-500 font-semibold shrink-0">{convertProgress.overallPct}%</span>
+                </div>
+                <div className="h-2 rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden">
+                  <div
+                    className="h-full bg-emerald-500 transition-all duration-200"
+                    style={{ width: `${convertProgress.overallPct}%` }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Convert / Cancel Action Row */}
             <div className="flex items-center justify-between gap-3">
               <button
+                disabled={converting}
                 onClick={() => {
                   setFiles([]);
+                  setCustomOutputName("");
                   setResults([]);
                 }}
-                className="px-3 py-2 rounded-lg text-xs text-zinc-500 hover:text-rose-500 cursor-pointer"
+                className="px-3 py-2 rounded-lg text-xs text-zinc-500 hover:text-rose-500 disabled:opacity-40 cursor-pointer"
               >
                 {t("clearList")} ({files.length})
               </button>
-              <button
-                onClick={handleConvert}
-                disabled={converting || needsFfmpeg}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-zinc-950 dark:bg-zinc-100 text-white dark:text-zinc-950 text-xs font-semibold hover:opacity-90 disabled:opacity-45 cursor-pointer"
-              >
-                <Play className="w-3.5 h-3.5" />
-                {converting ? t("converting") : t("convertBtn")}
-              </button>
+
+              <div className="flex items-center gap-2">
+                {converting && bridge && (
+                  <button
+                    onClick={() => bridge.cancelConvert()}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-rose-500/40 bg-rose-500/10 text-rose-500 text-xs font-semibold hover:bg-rose-500/20 cursor-pointer"
+                  >
+                    <Square className="w-3 h-3 fill-current" />
+                    {t("cancelBtn")}
+                  </button>
+                )}
+                <button
+                  onClick={handleConvert}
+                  disabled={converting || needsFfmpeg}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-zinc-950 dark:bg-zinc-100 text-white dark:text-zinc-950 text-xs font-semibold hover:opacity-90 disabled:opacity-45 cursor-pointer"
+                >
+                  <Play className="w-3.5 h-3.5" />
+                  {converting ? t("converting") : t("convertBtn")}
+                </button>
+              </div>
             </div>
           </div>
         )}

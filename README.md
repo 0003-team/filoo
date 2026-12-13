@@ -16,6 +16,21 @@
 
 ---
 
+## Preview
+
+<p align="center">
+  <img src="docs/screenshot-images.png" alt="Filoo — Batch Image Converter" width="100%" />
+</p>
+
+<table>
+  <tr>
+    <td><img src="docs/screenshot-home.png" alt="Filoo — Clean Workspace" width="100%" /></td>
+    <td><img src="docs/screenshot-audio.png" alt="Filoo — Local FFmpeg Audio Engine" width="100%" /></td>
+  </tr>
+</table>
+
+---
+
 ## Download (No Coding Required)
 
 Download the latest pre-built binary for your operating system from the **[GitHub Releases](https://github.com/0003-team/filoo/releases/latest)** page:
@@ -33,11 +48,13 @@ Download the latest pre-built binary for your operating system from the **[GitHu
 
 ## Features
 
-- **Images (100% Built-in Offline):** Batch-convert `PNG ↔ JPG ↔ WebP ↔ ICO (multi-size Windows icons) ↔ AVIF ↔ TIFF ↔ GIF` with quality and max-dimension resize controls.
+- **Images (100% Built-in Offline):** Batch-convert `PNG ↔ JPG ↔ WebP ↔ ICO (multi-size Windows icons) ↔ AVIF ↔ TIFF ↔ GIF → PDF` (including merging multiple images into a single PDF), with quality, max-dimension resize, and **Strip EXIF Metadata** controls.
 - **Data & Docs (100% Built-in Offline):** Convert `Excel (.xlsx) ↔ CSV ↔ JSON` tables and compile `Markdown (.md) → HTML`.
 - **Audio (via 1-Click FFmpeg Engine):** Convert `MP3 ↔ WAV ↔ OGG ↔ FLAC ↔ M4A ↔ AAC` locally.
-- **Video (via 1-Click FFmpeg Engine):** Convert `MP4 ↔ MKV ↔ WebM ↔ MOV ↔ AVI`, extract `MP3` audio, or export animated `GIF`s.
+- **Video (via 1-Click FFmpeg Engine):** Convert `MP4 ↔ MKV ↔ WebM ↔ MOV ↔ AVI`, extract `MP3` audio, export animated `GIF`s, and apply **Smart Presets** (`Telegram/WhatsApp 480p`, `HD 720p`, `Full HD 1080p`, `Mute`).
+- **Real-Time Progress & Cancel:** Live conversion progress bar parsed directly from FFmpeg with instant cancellation.
 - **Smart On-Demand FFmpeg Downloader:** Keeps the portable app lightweight — if FFmpeg is not already installed on your PC, click one button inside the Audio/Video tab to download it locally once and use it offline forever.
+- **Built-in Update Notifier:** Automatically checks GitHub Releases for newer versions and links directly to the latest download.
 - **Bilingual (English LTR + Persian RTL)** with Dark & Light themes and Drag & Drop batch queue.
 
 ---

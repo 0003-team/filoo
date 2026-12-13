@@ -2,20 +2,18 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
 import pngToIco from "png-to-ico";
+import { PDFDocument } from "@cantoo/pdf-lib";
 
-export type ImageTargetFormat = "png" | "jpg" | "webp" | "ico" | "avif" | "tiff" | "gif";
+export type ImageTargetFormat = "png" | "jpg" | "webp" | "ico" | "avif" | "tiff" | "gif" | "pdf";
 
 export interface ImageConvertOptions {
   targetFormat: ImageTargetFormat;
   quality?: number; // 10 - 100
   width?: number | null;
   height?: number | null;
+  stripMetadata?: boolean;
 }
 
-/**
- * Decodes the largest frame from a Windows .ico file (supports both PNG-compressed
- * and standard 32-bit/24-bit DIB/BMP icon frames) into a PNG buffer for Sharp.
- */
 async function decodeIcoToPng(buf: Buffer): Promise<Buffer> {
   if (buf.length < 22 || buf.readUInt16LE(0) !== 0 || buf.readUInt16LE(2) !== 1) {
     throw new Error("Invalid ICO file header");
@@ -40,16 +38,14 @@ async function decodeIcoToPng(buf: Buffer): Promise<Buffer> {
   if (!bestEntry) throw new Error("No valid icon frames found in ICO file");
 
   const { slice } = bestEntry;
-  // Case 1: Embedded PNG frame (89 50 4E 47)
   if (slice.length > 8 && slice[0] === 0x89 && slice[1] === 0x50 && slice[2] === 0x4e && slice[3] === 0x47) {
     return Buffer.from(slice);
   }
 
-  // Case 2: Standard DIB / BITMAPINFOHEADER frame (32-bit BGRA or 24-bit BGR, bottom-up)
   if (slice.length < 40) throw new Error("Corrupted ICO DIB frame");
   const headerSize = slice.readUInt32LE(0);
   const dibWidth = slice.readInt32LE(4);
-  const dibHeight = Math.abs(slice.readInt32LE(8)) / 2; // ICO height is doubled (XOR + AND masks)
+  const dibHeight = Math.abs(slice.readInt32LE(8)) / 2;
   const bpp = slice.readUInt16LE(14);
 
   if ((bpp !== 32 && bpp !== 24) || dibWidth <= 0 || dibHeight <= 0) {
@@ -66,14 +62,82 @@ async function decodeIcoToPng(buf: Buffer): Promise<Buffer> {
     for (let x = 0; x < dibWidth; x++) {
       const si = srcRow + x * bytesPerPixel;
       const di = (y * dibWidth + x) * 4;
-      rgba[di] = slice[si + 2];     // R
-      rgba[di + 1] = slice[si + 1]; // G
-      rgba[di + 2] = slice[si];     // B
-      rgba[di + 3] = bpp === 32 ? slice[si + 3] : 255; // A
+      rgba[di] = slice[si + 2];
+      rgba[di + 1] = slice[si + 1];
+      rgba[di + 2] = slice[si];
+      rgba[di + 3] = bpp === 32 ? slice[si + 3] : 255;
     }
   }
 
   return sharp(rgba, { raw: { width: dibWidth, height: dibHeight, channels: 4 } }).png().toBuffer();
+}
+
+export interface ImagePreviewInfo {
+  dataUrl: string;
+  width: number;
+  height: number;
+  sizeBytes: number;
+}
+
+/**
+ * Sanitizes a user-supplied output filename (without extension).
+ * Strips invalid OS characters, path separators, traversal sequences, and duplicate target extensions.
+ */
+export function sanitizeOutputName(rawName: string | null | undefined, targetFormat: string): string {
+  if (!rawName) return "";
+  let clean = rawName
+    .trim()
+    .replace(/[<>:"/\\|?*\x00-\x1F]/g, "")
+    .replace(/\.{2,}/g, ".")
+    .replace(/^[.\s]+|[.\s]+$/g, "");
+
+  const extSuffix = `.${targetFormat.toLowerCase()}`;
+  if (clean.toLowerCase().endsWith(extSuffix)) {
+    clean = clean.slice(0, -extSuffix.length).replace(/[.\s]+$/g, "");
+  }
+  return clean.slice(0, 120);
+}
+
+export async function getImagePreview(inputPath: string): Promise<ImagePreviewInfo> {
+  const [raw, stat] = await Promise.all([fs.readFile(inputPath), fs.stat(inputPath)]);
+  const ext = path.extname(inputPath).toLowerCase();
+  const src = ext === ".ico" ? await decodeIcoToPng(raw) : raw;
+
+  const instance = sharp(src).rotate();
+  const meta = await instance.metadata();
+  const thumbBuf = await instance
+    .resize(120, 120, { fit: "cover", position: "centre" })
+    .webp({ quality: 78 })
+    .toBuffer();
+
+  return {
+    dataUrl: `data:image/webp;base64,${thumbBuf.toString("base64")}`,
+    width: meta.width ?? 0,
+    height: meta.height ?? 0,
+    sizeBytes: stat.size,
+  };
+}
+
+export async function convertImagesToPdf(
+  inputPaths: string[],
+  outputPath: string,
+  quality = 88
+): Promise<{ outputPath: string; sizeBytes: number }> {
+  const doc = await PDFDocument.create();
+  for (const inputPath of inputPaths) {
+    const raw = await fs.readFile(inputPath);
+    const ext = path.extname(inputPath).toLowerCase();
+    const src = ext === ".ico" ? await decodeIcoToPng(raw) : raw;
+    const jpgBuf = await sharp(src).flatten({ background: "#FFFFFF" }).jpeg({ quality }).toBuffer();
+    const embedded = await doc.embedJpg(jpgBuf);
+    const { width, height } = embedded.scale(1);
+    const page = doc.addPage([width, height]);
+    page.drawImage(embedded, { x: 0, y: 0, width, height });
+  }
+  const pdfBytes = await doc.save({ useObjectStreams: true });
+  await fs.mkdir(path.dirname(outputPath), { recursive: true });
+  await fs.writeFile(outputPath, pdfBytes);
+  return { outputPath, sizeBytes: pdfBytes.byteLength };
 }
 
 export async function convertImageFile(
@@ -81,12 +145,20 @@ export async function convertImageFile(
   outputPath: string,
   options: ImageConvertOptions
 ): Promise<{ outputPath: string; sizeBytes: number }> {
+  if (options.targetFormat === "pdf") {
+    return convertImagesToPdf([inputPath], outputPath, options.quality ?? 88);
+  }
+
   const raw = await fs.readFile(inputPath);
   const ext = path.extname(inputPath).toLowerCase();
 
   const sourceBuffer = ext === ".ico" ? await decodeIcoToPng(raw) : raw;
   const quality = Math.min(Math.max(options.quality ?? 88, 10), 100);
   let pipeline = sharp(sourceBuffer, { animated: options.targetFormat === "gif" });
+
+  if (options.stripMetadata === false) {
+    pipeline = pipeline.withMetadata();
+  }
 
   if (options.width || options.height) {
     pipeline = pipeline.resize({
