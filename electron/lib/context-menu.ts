@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 
@@ -25,6 +26,18 @@ interface SubMenuItem {
   separatorBefore?: boolean;
 }
 
+const CATEGORY_EXTENSIONS: Record<QuickCategory, string[]> = {
+  image: [".png", ".jpg", ".jpeg", ".webp", ".ico", ".bmp", ".gif", ".tiff", ".tif", ".avif"],
+  video: [".mp4", ".mkv", ".webm", ".mov", ".avi", ".flv", ".wmv", ".m4v"],
+  audio: [".mp3", ".wav", ".ogg", ".flac", ".m4a", ".aac", ".wma", ".opus"],
+};
+
+const MENU_CLASS_NAME: Record<QuickCategory, string> = {
+  image: "Filoo.Menu.Image",
+  video: "Filoo.Menu.Video",
+  audio: "Filoo.Menu.Audio",
+};
+
 const CONTEXT_GROUPS: Record<QuickCategory, SubMenuItem[]> = {
   image: [
     { key: "01_png", label: "Convert to PNG", args: '--quick-convert image png "%1"' },
@@ -47,13 +60,24 @@ const CONTEXT_GROUPS: Record<QuickCategory, SubMenuItem[]> = {
   ],
 };
 
-function baseRegKey(group: QuickCategory): string {
-  return `HKCU\\Software\\Classes\\SystemFileAssociations\\${group}\\shell\\Filoo`;
+function regEscape(val: string): string {
+  return val.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
 }
 
 async function runReg(args: string[]): Promise<string> {
   const { stdout } = await execFileAsync("reg.exe", args, { windowsHide: true });
   return stdout;
+}
+
+async function importRegScript(lines: string[]): Promise<void> {
+  const tmpFile = path.join(os.tmpdir(), `filoo-ctx-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.reg`);
+  const content = `\uFEFFWindows Registry Editor Version 5.00\r\n\r\n${lines.join("\r\n")}\r\n`;
+  await fs.writeFile(tmpFile, content, "utf16le");
+  try {
+    await runReg(["import", tmpFile]);
+  } finally {
+    await fs.rm(tmpFile, { force: true }).catch(() => {});
+  }
 }
 
 /**
@@ -107,8 +131,8 @@ export function parseCliAction(argv: string[]): CliAction {
 
 export function detectCategoryFromFile(filePath: string): "image" | "audio" | "video" | "data" {
   const ext = path.extname(filePath).toLowerCase().replace(/^\./, "");
-  if (["mp3", "wav", "ogg", "flac", "m4a", "aac", "wma"].includes(ext)) return "audio";
-  if (["mp4", "mkv", "webm", "mov", "avi", "flv", "wmv"].includes(ext)) return "video";
+  if (["mp3", "wav", "ogg", "flac", "m4a", "aac", "wma", "opus"].includes(ext)) return "audio";
+  if (["mp4", "mkv", "webm", "mov", "avi", "flv", "wmv", "m4v"].includes(ext)) return "video";
   if (["xlsx", "xls", "csv", "json", "md", "markdown"].includes(ext)) return "data";
   return "image";
 }
@@ -118,7 +142,7 @@ export async function getContextMenuStatus(): Promise<ContextMenuStatus> {
     return { supported: false, enabled: false, registeredExe: null };
   }
   try {
-    const out = await runReg(["query", baseRegKey("image"), "/v", "Icon"]);
+    const out = await runReg(["query", "HKCU\\Software\\Classes\\SystemFileAssociations\\.png\\shell\\Filoo", "/v", "Icon"]);
     const match = out.match(/Icon\s+REG_SZ\s+(.+)/i);
     const rawIcon = match?.[1]?.trim() || null;
     const registeredExe = rawIcon ? rawIcon.replace(/,0$/, "").replace(/^"|"$/g, "") : null;
@@ -133,26 +157,45 @@ export async function installContextMenu(exePath = resolvePersistentExePath()): 
     return { supported: false, enabled: false, registeredExe: null };
   }
 
-  const iconValue = `"${exePath}",0`;
+  const iconEsc = regEscape(`"${exePath}",0`);
+  const lines: string[] = [];
 
+  // Clean up legacy perceived-type keys from v1.2.0 so Explorer never shows duplicate Filoo menus
+  for (const legacy of ["image", "video", "audio"]) {
+    lines.push(`[-HKEY_CURRENT_USER\\Software\\Classes\\SystemFileAssociations\\${legacy}\\shell\\Filoo]`, "");
+  }
+
+  // Define each category's cascading submenu once under HKCU\Software\Classes\Filoo.Menu.*
   for (const [group, items] of Object.entries(CONTEXT_GROUPS) as Array<[QuickCategory, SubMenuItem[]]>) {
-    const root = baseRegKey(group);
-    await runReg(["add", root, "/v", "MUIVerb", "/t", "REG_SZ", "/d", "Filoo", "/f"]);
-    await runReg(["add", root, "/v", "Icon", "/t", "REG_SZ", "/d", iconValue, "/f"]);
-    await runReg(["add", root, "/v", "SubCommands", "/t", "REG_SZ", "/d", "", "/f"]);
+    const menuClass = MENU_CLASS_NAME[group];
+    lines.push(`[-HKEY_CURRENT_USER\\Software\\Classes\\${menuClass}]`, "");
 
     for (const item of items) {
-      const itemKey = `${root}\\shell\\${item.key}`;
-      await runReg(["add", itemKey, "/v", "MUIVerb", "/t", "REG_SZ", "/d", item.label, "/f"]);
+      const itemKey = `HKEY_CURRENT_USER\\Software\\Classes\\${menuClass}\\shell\\${item.key}`;
+      lines.push(`[${itemKey}]`);
+      lines.push(`"MUIVerb"="${regEscape(item.label)}"`);
       if (item.separatorBefore) {
-        // 0x20 = ECF_SEPARATORBEFORE in Windows Explorer cascading menus
-        await runReg(["add", itemKey, "/v", "CommandFlags", "/t", "REG_DWORD", "/d", "32", "/f"]);
+        lines.push(`"CommandFlags"=dword:00000020`);
       }
-      const cmd = `"${exePath}" ${item.args}`;
-      await runReg(["add", `${itemKey}\\command`, "/ve", "/t", "REG_SZ", "/d", cmd, "/f"]);
+      lines.push("");
+      lines.push(`[${itemKey}\\command]`);
+      lines.push(`@="${regEscape(`"${exePath}" ${item.args}`)}"`);
+      lines.push("");
+    }
+
+    // Bind directly to each extension under SystemFileAssociations\.ext so third-party players
+    // (KMPlayer, VLC, PotPlayer, UWP Media Player) cannot suppress the Filoo submenu
+    for (const ext of CATEGORY_EXTENSIONS[group]) {
+      const extKey = `HKEY_CURRENT_USER\\Software\\Classes\\SystemFileAssociations\\${ext}\\shell\\Filoo`;
+      lines.push(`[${extKey}]`);
+      lines.push(`"MUIVerb"="Filoo"`);
+      lines.push(`"Icon"="${iconEsc}"`);
+      lines.push(`"ExtendedSubCommandsKey"="${menuClass}"`);
+      lines.push("");
     }
   }
 
+  await importRegScript(lines);
   return getContextMenuStatus();
 }
 
@@ -161,13 +204,17 @@ export async function uninstallContextMenu(): Promise<ContextMenuStatus> {
     return { supported: false, enabled: false, registeredExe: null };
   }
 
+  const lines: string[] = [];
+  for (const legacy of ["image", "video", "audio"]) {
+    lines.push(`[-HKEY_CURRENT_USER\\Software\\Classes\\SystemFileAssociations\\${legacy}\\shell\\Filoo]`, "");
+  }
   for (const group of Object.keys(CONTEXT_GROUPS) as QuickCategory[]) {
-    try {
-      await runReg(["delete", baseRegKey(group), "/f"]);
-    } catch {
-      // Key already absent
+    lines.push(`[-HKEY_CURRENT_USER\\Software\\Classes\\${MENU_CLASS_NAME[group]}]`, "");
+    for (const ext of CATEGORY_EXTENSIONS[group]) {
+      lines.push(`[-HKEY_CURRENT_USER\\Software\\Classes\\SystemFileAssociations\\${ext}\\shell\\Filoo]`, "");
     }
   }
 
+  await importRegScript(lines);
   return getContextMenuStatus();
 }
