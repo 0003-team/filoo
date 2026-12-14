@@ -50,6 +50,9 @@ export const translations = {
     customOutputName: "Output File Name (optional)",
     customOutputNamePlaceholder: "Leave empty to keep original name",
     customOutputNameHintMulti: "Multiple files will be numbered automatically (-1, -2, ...)",
+    contextMenuBtn: "Right-Click Menu",
+    contextMenuEnabledNotice: "Windows Explorer right-click menu enabled! On Windows 11, use Shift + Right-Click or Show more options.",
+    contextMenuDisabledNotice: "Windows Explorer right-click menu removed cleanly.",
   },
   fa: {
     appSubtitle: "مبدل جامع و آفلاین فرمت فایل",
@@ -100,6 +103,9 @@ export const translations = {
     customOutputName: "نام فایل خروجی (اختیاری)",
     customOutputNamePlaceholder: "خالی بگذارید تا نام اصلی حفظ شود",
     customOutputNameHintMulti: "در حالت چند فایلی، شماره‌گذاری خودکار (‎-1، ‎-2 و...) اضافه می‌شود",
+    contextMenuBtn: "منوی راست‌کلیک",
+    contextMenuEnabledNotice: "منوی راست‌کلیک ویندوز فعال شد! در ویندوز ۱۱ با Shift + راست‌کلیک یا Show more options نمایش داده می‌شود.",
+    contextMenuDisabledNotice: "منوی راست‌کلیک ویندوز با موفقیت حذف شد.",
   },
 } as const;
 

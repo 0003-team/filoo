@@ -6,12 +6,40 @@ import { describe, expect, it } from "vitest";
 import { convertImageFile, convertImagesToPdf, getImagePreview, sanitizeOutputName } from "../electron/lib/image-conv";
 import { convertDataFile } from "../electron/lib/data-conv";
 import { compareSemver } from "../electron/lib/updater";
+import { detectCategoryFromFile, parseCliAction, resolveUniqueOutputPath } from "../electron/lib/context-menu";
 
 describe("Filoo offline converters", () => {
   it("compares semver versions accurately for update checks", () => {
     expect(compareSemver("1.1.0", "1.0.2")).toBeGreaterThan(0);
     expect(compareSemver("v1.0.2", "1.0.2")).toBe(0);
     expect(compareSemver("1.0.1", "1.1.0")).toBeLessThan(0);
+  });
+
+  it("parses CLI quick-convert/open-file args and resolves unique sibling output paths", async () => {
+    expect(parseCliAction(["Filoo.exe", "--quick-convert", "image", "ico", "C:\\pics\\logo.png"])).toEqual({
+      type: "quick-convert",
+      category: "image",
+      format: "ico",
+      filePath: "C:\\pics\\logo.png",
+    });
+    expect(parseCliAction(["Filoo.exe", "--open-file", "D:\\clips\\demo.mkv"])).toEqual({
+      type: "open-file",
+      filePath: "D:\\clips\\demo.mkv",
+    });
+    expect(parseCliAction(["Filoo.exe"])).toEqual({ type: "none" });
+
+    expect(detectCategoryFromFile("song.flac")).toBe("audio");
+    expect(detectCategoryFromFile("movie.mkv")).toBe("video");
+    expect(detectCategoryFromFile("sheet.xlsx")).toBe("data");
+    expect(detectCategoryFromFile("photo.webp")).toBe("image");
+
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "ff-uniq-"));
+    const first = await resolveUniqueOutputPath(tmpDir, "photo", "ico");
+    expect(path.basename(first)).toBe("photo.ico");
+    await fs.writeFile(first, "existing");
+    const second = await resolveUniqueOutputPath(tmpDir, "photo", "ico");
+    expect(path.basename(second)).toBe("photo (1).ico");
+    await fs.rm(tmpDir, { recursive: true, force: true });
   });
 
   it("sanitizes custom output filenames safely", () => {

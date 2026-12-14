@@ -14,6 +14,17 @@ export interface UpdateCheckResult {
   releaseUrl: string;
 }
 
+export interface ContextMenuStatus {
+  supported: boolean;
+  enabled: boolean;
+  registeredExe: string | null;
+}
+
+export interface InitialOpenFile {
+  filePath: string;
+  category: Category;
+}
+
 export interface ImagePreviewInfo {
   dataUrl: string;
   width: number;
@@ -55,6 +66,9 @@ declare global {
       getFfmpegStatus: () => Promise<FfmpegStatus>;
       downloadFfmpeg: () => Promise<FfmpegStatus>;
       checkUpdate: () => Promise<UpdateCheckResult>;
+      getContextMenuStatus: () => Promise<ContextMenuStatus>;
+      toggleContextMenu: (enable: boolean) => Promise<ContextMenuStatus>;
+      getInitialFile: () => Promise<InitialOpenFile | null>;
       getImagePreview: (filePath: string) => Promise<ImagePreviewInfo | null>;
       cancelConvert: () => Promise<{ ok: boolean }>;
       onFfmpegProgress: (cb: (payload: { pct: number; stage: string }) => void) => () => void;

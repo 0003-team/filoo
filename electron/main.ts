@@ -1,6 +1,6 @@
 import path from "node:path";
 import type { ChildProcess } from "node:child_process";
-import { app, BrowserWindow, dialog, ipcMain, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Notification, shell } from "electron";
 import {
   convertImageFile,
   convertImagesToPdf,
@@ -12,10 +12,23 @@ import { convertDataFile, type DataTargetFormat } from "./lib/data-conv";
 import { downloadFfmpegEngine, getFfmpegStatus } from "./lib/ffmpeg-mgr";
 import { convertMediaFile, type AudioTargetFormat, type VideoPreset, type VideoTargetFormat } from "./lib/media-conv";
 import { checkForAppUpdate } from "./lib/updater";
+import {
+  detectCategoryFromFile,
+  getContextMenuStatus,
+  installContextMenu,
+  parseCliAction,
+  resolveUniqueOutputPath,
+  uninstallContextMenu,
+} from "./lib/context-menu";
 
 let mainWindow: BrowserWindow | null = null;
 let cancelRequested = false;
 let activeChild: ChildProcess | null = null;
+let pendingOpenFile: { filePath: string; category: "image" | "audio" | "video" | "data" } | null = null;
+
+if (process.platform === "win32") {
+  app.setAppUserModelId("ir.ali0003.filoo");
+}
 
 function createWindow() {
   mainWindow = new BrowserWindow({
@@ -48,7 +61,87 @@ function createWindow() {
   });
 }
 
-app.whenReady().then(() => {
+function showDesktopNotification(title: string, body: string, openDirOnClick?: string) {
+  if (!Notification.isSupported()) return;
+  const n = new Notification({
+    title,
+    body,
+    icon: path.join(__dirname, "../dist/icon.png"),
+  });
+  if (openDirOnClick) {
+    n.on("click", () => {
+      shell.openPath(openDirOnClick);
+    });
+  }
+  n.show();
+}
+
+async function runHeadlessQuickConvert(
+  category: "image" | "audio" | "video",
+  format: string,
+  filePath: string
+): Promise<boolean> {
+  const parsed = path.parse(filePath);
+  const isTelegramPreset = format === "mp4-telegram";
+  const actualFormat = isTelegramPreset ? "mp4" : format;
+  const baseName = isTelegramPreset ? `${parsed.name}-480p` : parsed.name;
+  const outPath = await resolveUniqueOutputPath(parsed.dir, baseName, actualFormat);
+
+  try {
+    if (category === "image") {
+      await convertImageFile(filePath, outPath, {
+        targetFormat: actualFormat as ImageTargetFormat,
+        quality: 88,
+        stripMetadata: true,
+      });
+    } else {
+      const status = await getFfmpegStatus(app.getPath("userData"));
+      if (!status.installed || !status.path) {
+        showDesktopNotification(
+          "Filoo — FFmpeg Required",
+          "Opening Filoo so you can download the FFmpeg engine with 1 click."
+        );
+        pendingOpenFile = { filePath, category };
+        return false; // Fall through to open GUI
+      }
+      await convertMediaFile(
+        status.path,
+        filePath,
+        outPath,
+        actualFormat as AudioTargetFormat | VideoTargetFormat,
+        isTelegramPreset ? { videoPreset: "telegram" } : undefined
+      );
+    }
+
+    showDesktopNotification("Filoo", `Saved: ${path.basename(outPath)}`, parsed.dir);
+    return true;
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : "Conversion failed";
+    showDesktopNotification("Filoo — Conversion Failed", msg);
+    return true;
+  }
+}
+
+app.whenReady().then(async () => {
+  const cliAction = parseCliAction(process.argv);
+
+  if (cliAction.type === "quick-convert") {
+    const handledHeadlessly = await runHeadlessQuickConvert(
+      cliAction.category,
+      cliAction.format,
+      cliAction.filePath
+    );
+    if (handledHeadlessly) {
+      setTimeout(() => app.quit(), 1200);
+      return;
+    }
+  } else if (cliAction.type === "open-file") {
+    pendingOpenFile = {
+      filePath: cliAction.filePath,
+      category: detectCategoryFromFile(cliAction.filePath),
+    };
+  }
+
   createWindow();
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
@@ -91,6 +184,18 @@ ipcMain.handle("ffmpeg-download", async () => {
 });
 
 ipcMain.handle("check-update", async () => checkForAppUpdate(app.getVersion()));
+
+ipcMain.handle("context-menu-status", async () => getContextMenuStatus());
+
+ipcMain.handle("context-menu-toggle", async (_evt, enable: boolean) => {
+  return enable ? installContextMenu() : uninstallContextMenu();
+});
+
+ipcMain.handle("get-initial-file", () => {
+  const item = pendingOpenFile;
+  pendingOpenFile = null;
+  return item;
+});
 
 ipcMain.handle("get-image-preview", async (_evt, filePath: string) => {
   try {

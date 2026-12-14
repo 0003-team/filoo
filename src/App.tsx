@@ -9,6 +9,7 @@ import {
   Image as ImageIcon,
   Languages,
   Moon,
+  MousePointerClick,
   Music,
   Play,
   Sparkles,
@@ -22,6 +23,7 @@ import { translations, type Lang, type TKey } from "./i18n";
 import type {
   BatchResultItem,
   Category,
+  ContextMenuStatus,
   ConvertProgressPayload,
   FfmpegStatus,
   ImagePreviewInfo,
@@ -74,6 +76,13 @@ export function App() {
   const [downloadingFfmpeg, setDownloadingFfmpeg] = useState(false);
   const [ffmpegProgress, setFfmpegProgress] = useState<{ pct: number; stage: string } | null>(null);
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
+  const [contextMenu, setContextMenu] = useState<ContextMenuStatus>({
+    supported: false,
+    enabled: false,
+    registeredExe: null,
+  });
+  const [contextMenuBusy, setContextMenuBusy] = useState(false);
+  const [contextNotice, setContextNotice] = useState<string | null>(null);
 
   const t = useCallback((k: TKey) => translations[lang][k], [lang]);
   const bridge = window.formatForge;
@@ -92,6 +101,14 @@ export function App() {
   useEffect(() => {
     if (!bridge) return;
     bridge.getFfmpegStatus().then(setFfmpeg).catch(() => {});
+    bridge.getContextMenuStatus().then(setContextMenu).catch(() => {});
+    bridge.getInitialFile().then((initial) => {
+      if (initial?.filePath) {
+        setCategory(initial.category);
+        setTargetFormat(FORMAT_OPTIONS[initial.category][0]);
+        setFiles([initial.filePath]);
+      }
+    }).catch(() => {});
     bridge.checkUpdate().then((u) => {
       if (u?.hasUpdate) setUpdateInfo(u);
     }).catch(() => {});
@@ -162,6 +179,22 @@ export function App() {
       setFiles((prev) => Array.from(new Set([...prev, ...dropped])));
       setResults([]);
       setError(null);
+    }
+  };
+
+  const handleToggleContextMenu = async () => {
+    if (!bridge || contextMenuBusy) return;
+    setContextMenuBusy(true);
+    setError(null);
+    try {
+      const nextEnable = !contextMenu.enabled;
+      const status = await bridge.toggleContextMenu(nextEnable);
+      setContextMenu(status);
+      setContextNotice(status.enabled ? t("contextMenuEnabledNotice") : t("contextMenuDisabledNotice"));
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to update Windows context menu");
+    } finally {
+      setContextMenuBusy(false);
     }
   };
 
@@ -239,6 +272,22 @@ export function App() {
           </div>
 
           <div className="flex items-center gap-1.5">
+            {contextMenu.supported && (
+              <button
+                onClick={handleToggleContextMenu}
+                disabled={contextMenuBusy}
+                title={t("contextMenuBtn")}
+                className={`h-8 px-2.5 rounded-lg border text-xs font-medium flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50 ${
+                  contextMenu.enabled
+                    ? "border-emerald-500/50 bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20"
+                    : "border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                }`}
+              >
+                <MousePointerClick className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">{t("contextMenuBtn")}</span>
+                {contextMenu.enabled && <CheckCircle2 className="w-3 h-3" />}
+              </button>
+            )}
             <button
               onClick={() => setLang((p) => (p === "en" ? "fa" : "en"))}
               className="h-8 px-2.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-xs font-medium flex items-center gap-1.5 cursor-pointer"
@@ -258,6 +307,19 @@ export function App() {
       </header>
 
       <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 space-y-5">
+        {/* Context Menu Toggle Notice */}
+        {contextNotice && (
+          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 flex items-center justify-between gap-3 text-xs text-emerald-700 dark:text-emerald-300">
+            <span>{contextNotice}</span>
+            <button
+              onClick={() => setContextNotice(null)}
+              className="text-emerald-600 dark:text-emerald-400 hover:opacity-75 cursor-pointer shrink-0"
+            >
+              <XCircle className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+
         {/* Auto Update Available Banner */}
         {updateInfo?.hasUpdate && (
           <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-4 py-2.5 flex items-center justify-between gap-3 text-xs">

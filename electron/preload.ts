@@ -8,6 +8,9 @@ contextBridge.exposeInMainWorld("formatForge", {
   getFfmpegStatus: () => ipcRenderer.invoke("ffmpeg-status"),
   downloadFfmpeg: () => ipcRenderer.invoke("ffmpeg-download"),
   checkUpdate: () => ipcRenderer.invoke("check-update"),
+  getContextMenuStatus: () => ipcRenderer.invoke("context-menu-status"),
+  toggleContextMenu: (enable: boolean) => ipcRenderer.invoke("context-menu-toggle", enable),
+  getInitialFile: () => ipcRenderer.invoke("get-initial-file"),
   getImagePreview: (filePath: string) => ipcRenderer.invoke("get-image-preview", filePath),
   cancelConvert: () => ipcRenderer.invoke("cancel-convert"),
   onFfmpegProgress: (cb: (payload: { pct: number; stage: string }) => void) => {

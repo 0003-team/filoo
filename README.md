@@ -52,6 +52,8 @@ Download the latest pre-built binary for your operating system from the **[GitHu
 - **Data & Docs (100% Built-in Offline):** Convert `Excel (.xlsx) ↔ CSV ↔ JSON` tables and compile `Markdown (.md) → HTML`.
 - **Audio (via 1-Click FFmpeg Engine):** Convert `MP3 ↔ WAV ↔ OGG ↔ FLAC ↔ M4A ↔ AAC` locally.
 - **Video (via 1-Click FFmpeg Engine):** Convert `MP4 ↔ MKV ↔ WebM ↔ MOV ↔ AVI`, extract `MP3` audio, export animated `GIF`s, and apply **Smart Presets** (`Telegram/WhatsApp 480p`, `HD 720p`, `Full HD 1080p`, `Mute`).
+- **Windows Explorer Right-Click Menu (1-Click Toggle):** Right-click any Image (`PNG / ICO / JPG / WebP / PDF`), Video (`Extract MP3 / Compress 480p / MP4`), or Audio (`MP3 / WAV`) file in Windows Explorer to convert it **instantly & headlessly** right next to the original file (with automatic `name (1).ext` collision safety).
+- **Live Thumbnails & Custom Rename:** Preview image thumbnails, dimensions, and file sizes directly in the queue, and optionally rename output files (with auto-numbering for batches).
 - **Real-Time Progress & Cancel:** Live conversion progress bar parsed directly from FFmpeg with instant cancellation.
 - **Smart On-Demand FFmpeg Downloader:** Keeps the portable app lightweight — if FFmpeg is not already installed on your PC, click one button inside the Audio/Video tab to download it locally once and use it offline forever.
 - **Built-in Update Notifier:** Automatically checks GitHub Releases for newer versions and links directly to the latest download.
