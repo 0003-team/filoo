@@ -31,6 +31,29 @@
 
 ---
 
+## Instant Right-Click Conversion (Windows Explorer)
+
+Convert files directly inside any Windows folder **without opening the app window**:
+
+1. Open **Filoo** and click **Right-Click Menu** in the top bar (works without Administrator privileges, for both Setup & Portable builds).
+2. Right-click any **Image**, **Video**, or **Audio** file *(on Windows 11: `Shift + Right-Click` or **Show more options**)*.
+3. Pick a target format under **Filoo ›** — the converted file is saved **immediately next to the original file** (with automatic `name (1).ext` protection so existing files are never overwritten) and confirmed with a native Windows notification.
+
+<table>
+  <tr>
+    <td width="64%"><img src="docs/context-menu.jpg" alt="Filoo Windows Explorer Right-Click Submenu" width="100%" /></td>
+    <td width="36%" align="center"><img src="docs/context-menu-toast.png" alt="Filoo Native Windows Notification" width="100%" /></td>
+  </tr>
+</table>
+
+| File Type | Instant Right-Click Actions |
+| :--- | :--- |
+| **Images** | `Convert to PNG` · `Convert to ICO` · `Convert to JPG` · `Convert to WebP` · `Convert to PDF` · `Convert to more formats...` |
+| **Video** | `Extract Audio (MP3)` · `Compress for Telegram (480p)` · `Convert to MP4` · `Open in Filoo...` |
+| **Audio** | `Convert to MP3` · `Convert to WAV` · `Open in Filoo...` |
+
+---
+
 ## Download (No Coding Required)
 
 Download the latest pre-built binary for your operating system from the **[GitHub Releases](https://github.com/0003-team/filoo/releases/latest)** page:
